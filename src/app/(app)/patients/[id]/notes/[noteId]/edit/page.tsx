@@ -33,6 +33,7 @@ export default function EditNotePage() {
   const [vitalSigns, setVitalSigns] = useState({ pa: '', fc: '', fr: '', temp: '', spo2: '', peso: '', talla: '' })
   const [loading, setLoading] = useState(false)
   const [notFound, setNotFound] = useState(false)
+  const [dataLoaded, setDataLoaded] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -43,6 +44,7 @@ export default function EditNotePage() {
       if (data.vital_signs) {
         setVitalSigns(prev => ({ ...prev, ...data.vital_signs }))
       }
+      setDataLoaded(true)
     })
   }, [noteId])
 
@@ -62,6 +64,7 @@ export default function EditNotePage() {
   }
 
   if (notFound) return <div className="p-4 md:p-6 text-gray-500">Nota no encontrada.</div>
+  if (!dataLoaded) return <div className="p-4 md:p-6 text-gray-400">Cargando nota...</div>
 
   return (
     <div className="p-4 md:p-6 max-w-4xl space-y-5">
