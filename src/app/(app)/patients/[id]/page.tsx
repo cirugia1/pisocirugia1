@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import PatientStatusActions from '@/components/patients/PatientStatusActions'
 import HospitalizationDays from '@/components/patients/HospitalizationDays'
+import TreatmentSummary from '@/components/patients/TreatmentSummary'
 import {
   ArrowLeft, FileText, CheckSquare, Pill, FlaskConical,
   AlertTriangle, Calendar, Bed, Phone, User, Edit,
-  Heart, Wind, Activity, Droplets
+  Heart, Wind, Activity, Droplets, Stethoscope
 } from 'lucide-react'
 import { formatDate, calculateAge } from '@/lib/utils'
 
@@ -61,6 +62,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
   const tabs = [
     { href: `/patients/${id}/notes`, label: 'Notas', icon: FileText, count: noteCount },
     { href: `/patients/${id}/tasks`, label: 'Pendientes', icon: CheckSquare, count: taskCount },
+    { href: `/patients/${id}/treatment`, label: 'Tratamiento', icon: Stethoscope, count: null },
     { href: `/patients/${id}/prescriptions`, label: 'Recetas', icon: Pill, count: null },
     { href: `/patients/${id}/orders`, label: 'Órdenes', icon: FlaskConical, count: null },
   ]
@@ -114,11 +116,12 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             <span className="text-gray-500">Cama:</span>
             <span className="font-medium">{patient.bed ?? 'N/A'}</span>
           </div>
-          <div className="col-span-2 md:col-span-2">
+          <div className="col-span-2 md:col-span-2 flex flex-col gap-2">
             <HospitalizationDays
               admissionDate={patient.admission_date}
               dischargeDate={patient.discharge_date}
             />
+            <TreatmentSummary patientId={patient.id} />
           </div>
           <div className="flex items-center gap-2 text-sm">
             <User className="w-4 h-4 text-gray-400" />
@@ -161,7 +164,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       )}
 
       {/* Quick action tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {tabs.map(({ href, label, icon: Icon, count }) => (
           <Link key={href} href={href}>
             <Card className="hover:shadow-md hover:border-blue-100 transition-all cursor-pointer h-full">
