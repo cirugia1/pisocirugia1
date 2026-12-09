@@ -56,7 +56,7 @@ export default function NewNotePage() {
     const supabase = createClient()
     supabase.from('templates').select('*').eq('type', 'nota_clinica')
       .then(({ data }) => setTemplates((data as Template[]) ?? []))
-    supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single()
+    supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed').eq('id', patientId).single()
       .then(({ data }) => setPatient(data))
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
@@ -78,7 +78,7 @@ export default function NewNotePage() {
     const patientInfo = patient ? {
       firstName: patient.first_name ?? '',
       lastName: patient.last_name ?? '',
-      cedula: patient.cedula ?? '',
+      cedula: patient.id_number ?? '',
       hcl: patient.hcl ?? '',
       bed: patient.bed ?? '',
       age: patient.birth_date

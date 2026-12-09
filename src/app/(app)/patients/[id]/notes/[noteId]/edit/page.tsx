@@ -58,7 +58,7 @@ export default function EditNotePage() {
     async function load() {
       const [{ data: note }, { data: pat }, { data: sr }] = await Promise.all([
         supabase.from('clinical_notes').select('*').eq('id', noteId).single(),
-        supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single(),
+        supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed').eq('id', patientId).single(),
         supabase.from('surgical_records').select('*').eq('note_id', noteId).maybeSingle(),
       ])
       if (!note) { setNotFound(true); return }
@@ -108,7 +108,7 @@ export default function EditNotePage() {
       const patientInfo = patient ? {
         firstName: patient.first_name ?? '',
         lastName: patient.last_name ?? '',
-        cedula: patient.cedula ?? '',
+        cedula: patient.id_number ?? '',
         hcl: patient.hcl ?? '',
         bed: patient.bed ?? '',
         age: patient.birth_date
@@ -152,6 +152,7 @@ export default function EditNotePage() {
 
     setLoading(false)
     router.push(`/patients/${patientId}/notes/${noteId}`)
+    router.refresh()
   }
 
   if (notFound) return <div className="p-4 md:p-6 text-gray-500">Nota no encontrada.</div>
