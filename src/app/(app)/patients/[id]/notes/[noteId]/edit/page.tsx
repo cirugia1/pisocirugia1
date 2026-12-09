@@ -61,10 +61,10 @@ export default function EditNotePage() {
     router.push(`/patients/${patientId}/notes/${noteId}`)
   }
 
-  if (notFound) return <div className="p-6 text-gray-500">Nota no encontrada.</div>
+  if (notFound) return <div className="p-4 md:p-6 text-gray-500">Nota no encontrada.</div>
 
   return (
-    <div className="p-6 max-w-4xl space-y-5">
+    <div className="p-4 md:p-6 max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <Link href={`/patients/${patientId}/notes/${noteId}`}>
           <Button variant="ghost" size="icon"><ArrowLeft className="w-4 h-4" /></Button>

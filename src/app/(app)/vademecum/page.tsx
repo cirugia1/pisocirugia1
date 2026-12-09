@@ -29,7 +29,7 @@ export default async function VademecumPage({
   const uniqueRoutes = [...new Set(routes?.map((r: any) => r.route) ?? [])]
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 md:p-6 space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
           <BookOpen className="w-6 h-6 text-blue-600" />

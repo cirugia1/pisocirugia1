@@ -90,7 +90,7 @@ export default function NewOrderPage() {
   }
 
   return (
-    <div className="p-6 max-w-3xl space-y-5">
+    <div className="p-4 md:p-6 max-w-3xl space-y-5">
       <div className="flex items-center gap-3">
         <Link href={`/patients/${patientId}/orders`}>
           <Button variant="ghost" size="icon"><ArrowLeft className="w-4 h-4" /></Button>

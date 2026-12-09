@@ -58,10 +58,10 @@ export default function ProfilePage() {
     setSaving(false)
   }
 
-  if (loading) return <div className="p-6 text-gray-500 text-sm">Cargando perfil...</div>
+  if (loading) return <div className="p-4 md:p-6 text-gray-500 text-sm">Cargando perfil...</div>
 
   return (
-    <div className="p-6 max-w-lg">
+    <div className="p-4 md:p-6 max-w-lg">
       <div className="flex items-center gap-3 mb-6">
         <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center">
           <User className="w-6 h-6 text-white" />

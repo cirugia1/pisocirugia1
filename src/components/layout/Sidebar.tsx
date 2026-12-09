@@ -1,10 +1,12 @@
 'use client'
+import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Users, FileText, CheckSquare, Pill,
-  FlaskConical, BookOpen, Settings, LogOut, ChevronRight, UserCircle
+  FlaskConical, BookOpen, Settings, LogOut, ChevronRight,
+  UserCircle, Menu, X
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -32,6 +34,7 @@ interface SidebarProps {
 export default function Sidebar({ profile }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const [open, setOpen] = useState(false)
 
   async function handleLogout() {
     const supabase = createClient()
@@ -39,15 +42,25 @@ export default function Sidebar({ profile }: SidebarProps) {
     router.push('/login')
   }
 
-  return (
-    <aside className="flex flex-col w-64 min-h-screen bg-slate-900 text-white">
+  function close() { setOpen(false) }
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-700">
-        <Image src="/logo.png" alt="Logo Cirugía General" width={40} height={40} className="rounded-full" />
-        <div>
+        <Image src="/logo.png" alt="Logo" width={40} height={40} className="rounded-full flex-shrink-0" />
+        <div className="min-w-0">
           <p className="font-bold text-sm leading-tight">Cirugia 1 Piso</p>
-          <p className="text-xs text-slate-400">H. Dr. Domingo Luciani</p>
+          <p className="text-xs text-slate-400 truncate">H. Dr. Domingo Luciani</p>
         </div>
+        {/* Close button — only shown on mobile overlay */}
+        <button
+          onClick={close}
+          className="ml-auto lg:hidden p-1 rounded hover:bg-slate-700 text-slate-400"
+          aria-label="Cerrar menú"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
 
       {/* User info */}
@@ -69,7 +82,7 @@ export default function Sidebar({ profile }: SidebarProps) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-0.5">
+      <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
         <p className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">Principal</p>
         {navItems.map(({ href, label, icon: Icon }) => {
           const active = pathname.startsWith(href)
@@ -77,6 +90,7 @@ export default function Sidebar({ profile }: SidebarProps) {
             <Link
               key={href}
               href={href}
+              onClick={close}
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group',
                 active
@@ -100,6 +114,7 @@ export default function Sidebar({ profile }: SidebarProps) {
                 <Link
                   key={href}
                   href={href}
+                  onClick={close}
                   className={cn(
                     'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                     active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
@@ -118,6 +133,7 @@ export default function Sidebar({ profile }: SidebarProps) {
       <div className="px-3 py-4 border-t border-slate-700 space-y-1">
         <Link
           href="/profile"
+          onClick={close}
           className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
         >
           <UserCircle className="w-4 h-4" />
@@ -131,6 +147,49 @@ export default function Sidebar({ profile }: SidebarProps) {
           Cerrar sesión
         </button>
       </div>
-    </aside>
+    </div>
+  )
+
+  return (
+    <>
+      {/* ── Desktop sidebar (lg+) ── */}
+      <aside className="hidden lg:flex flex-col w-64 min-h-screen bg-slate-900 text-white flex-shrink-0">
+        {sidebarContent}
+      </aside>
+
+      {/* ── Mobile / Tablet top bar ── */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-30 flex items-center gap-3 px-4 py-3 bg-slate-900 text-white shadow-md">
+        <button
+          onClick={() => setOpen(true)}
+          className="p-1.5 rounded-lg hover:bg-slate-700 transition-colors"
+          aria-label="Abrir menú"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <div className="flex items-center gap-2 min-w-0">
+          <Image src="/logo.png" alt="Logo" width={28} height={28} className="rounded-full flex-shrink-0" />
+          <p className="font-bold text-sm truncate">Cirugia 1 Piso</p>
+        </div>
+        <div className="ml-auto text-xs text-slate-400 truncate max-w-[140px]">
+          {(profile as any).prefix && <span className="text-blue-400 mr-1">{(profile as any).prefix}</span>}
+          {(profile as any).alias || profile.full_name}
+        </div>
+      </div>
+
+      {/* ── Mobile drawer overlay ── */}
+      {open && (
+        <div className="lg:hidden fixed inset-0 z-40 flex">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={close}
+          />
+          {/* Drawer */}
+          <aside className="relative z-10 flex flex-col w-72 max-w-[85vw] bg-slate-900 text-white h-full shadow-xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+    </>
   )
 }

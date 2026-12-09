@@ -25,7 +25,7 @@ export default async function OrdersPage({ params }: { params: Promise<{ id: str
   ])
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-4 md:p-6 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href={`/patients/${id}`}>

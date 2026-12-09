@@ -141,11 +141,11 @@ export default function EditPatientPage() {
   }
 
   if (!form) return (
-    <div className="p-6 text-gray-500 text-sm">Cargando datos del paciente...</div>
+    <div className="p-4 md:p-6 text-gray-500 text-sm">Cargando datos del paciente...</div>
   )
 
   return (
-    <div className="p-6 max-w-3xl">
+    <div className="p-4 md:p-6 max-w-3xl">
       <div className="flex items-center gap-3 mb-6">
         <Link href={`/patients/${patientId}`}>
           <Button variant="ghost" size="icon"><ArrowLeft className="w-4 h-4" /></Button>
