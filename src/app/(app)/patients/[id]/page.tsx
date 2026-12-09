@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import PatientStatusActions from '@/components/patients/PatientStatusActions'
+import HospitalizationDays from '@/components/patients/HospitalizationDays'
 import {
   ArrowLeft, FileText, CheckSquare, Pill, FlaskConical,
   AlertTriangle, Calendar, Bed, Phone, User, Edit,
@@ -112,6 +113,12 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             <Bed className="w-4 h-4 text-gray-400" />
             <span className="text-gray-500">Cama:</span>
             <span className="font-medium">{patient.bed ?? 'N/A'}</span>
+          </div>
+          <div className="col-span-2 md:col-span-2">
+            <HospitalizationDays
+              admissionDate={patient.admission_date}
+              dischargeDate={patient.discharge_date}
+            />
           </div>
           <div className="flex items-center gap-2 text-sm">
             <User className="w-4 h-4 text-gray-400" />
