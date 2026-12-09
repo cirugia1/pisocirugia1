@@ -128,12 +128,14 @@ export default function EditNotePage() {
 
     if (type === 'postoperatoria') {
       const html = postopToHtml(postopData, authorName, patientInfo)
-      await supabase.from('clinical_notes').update({
+      const { error: cnErr } = await supabase.from('clinical_notes').update({
         type, content: html,
-        vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
+        vital_signs: null,
         signed: sign, updated_at: new Date().toISOString(),
       }).eq('id', noteId)
-      await supabase.from('surgical_records').update({
+      if (cnErr) { console.error('Error updating clinical_notes:', cnErr); setLoading(false); return }
+
+      const { error: srErr } = await supabase.from('surgical_records').update({
         surgery_date: postopData.surgery_date || null,
         surgery_duration: postopData.surgery_duration || null,
         surgery_type: postopData.surgery_type || null,
@@ -147,6 +149,7 @@ export default function EditNotePage() {
         icu_days: postopData.icu_days || null,
         observations: postopData.observations || null,
       }).eq('note_id', noteId)
+      if (srErr) console.error('Error updating surgical_records:', srErr)
     } else if (type === 'evolucion') {
       const html = evolToHtml(evolData, authorName, patientInfo)
       await supabase.from('clinical_notes').update({
@@ -170,8 +173,10 @@ export default function EditNotePage() {
     }
 
     setLoading(false)
-    router.push(`/patients/${patientId}/notes/${noteId}`)
     router.refresh()
+    // Small delay so refresh invalidates the cache before navigation
+    await new Promise(r => setTimeout(r, 80))
+    router.push(`/patients/${patientId}/notes/${noteId}`)
   }
 
   if (notFound) return <div className="p-4 md:p-6 text-gray-500">Nota no encontrada.</div>

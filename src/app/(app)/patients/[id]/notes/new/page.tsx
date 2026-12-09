@@ -60,8 +60,33 @@ export default function NewNotePage() {
     const supabase = createClient()
     supabase.from('templates').select('*').eq('type', 'nota_clinica')
       .then(({ data }) => setTemplates((data as Template[]) ?? []))
-    supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed, admission_date').eq('id', patientId).single()
-      .then(({ data }) => setPatient(data))
+
+    // Load patient + latest prescription in parallel to pre-fill evolución
+    Promise.all([
+      supabase.from('patients')
+        .select('first_name, last_name, id_number, hcl, birth_date, bed, admission_date, diagnosis')
+        .eq('id', patientId).single(),
+      supabase.from('prescriptions')
+        .select('items, created_at')
+        .eq('patient_id', patientId)
+        .order('created_at', { ascending: false })
+        .limit(1).maybeSingle(),
+    ]).then(([{ data: pat }, { data: rx }]) => {
+      setPatient(pat)
+      if (pat || rx) {
+        const treatmentText = rx
+          ? (rx.items as any[]).map((it: any) =>
+              `${it.commercial_name} ${it.dose} ${it.route} ${it.frequency}${it.duration ? ' x ' + it.duration : ''}`
+            ).join('\n')
+          : ''
+        setEvolData(prev => ({
+          ...prev,
+          diagnosis: pat?.diagnosis ?? '',
+          treatment: treatmentText,
+        }))
+      }
+    })
+
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single()
