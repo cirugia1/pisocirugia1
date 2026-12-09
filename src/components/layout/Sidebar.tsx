@@ -14,14 +14,14 @@ import { useRouter } from 'next/navigation'
 import type { Profile } from '@/types'
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/patients', label: 'Pacientes', icon: Users },
-  { href: '/notes', label: 'Notas Clínicas', icon: FileText },
-  { href: '/tasks', label: 'Pendientes', icon: CheckSquare },
-  { href: '/surgical-record', label: 'Récord Quirúrgico', icon: Scissors },
-  { href: '/prescriptions', label: 'Recetas', icon: Pill },
-  { href: '/orders', label: 'Órdenes', icon: FlaskConical },
-  { href: '/vademecum', label: 'Vademécum', icon: BookOpen },
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, match: (p: string) => p === '/dashboard' },
+  { href: '/patients', label: 'Pacientes', icon: Users, match: (p: string) => p === '/patients' || p === '/patients/new' || /^\/patients\/[^/]+(\/edit)?$/.test(p) },
+  { href: '/notes', label: 'Notas Clínicas', icon: FileText, match: (p: string) => p.startsWith('/notes') || /\/notes(\/|$)/.test(p) },
+  { href: '/tasks', label: 'Pendientes', icon: CheckSquare, match: (p: string) => p.startsWith('/tasks') || /\/tasks(\/|$)/.test(p) },
+  { href: '/surgical-record', label: 'Récord Quirúrgico', icon: Scissors, match: (p: string) => p.startsWith('/surgical-record') },
+  { href: '/prescriptions', label: 'Recetas', icon: Pill, match: (p: string) => p.startsWith('/prescriptions') || /\/prescriptions(\/|$)/.test(p) },
+  { href: '/orders', label: 'Órdenes', icon: FlaskConical, match: (p: string) => p.startsWith('/orders') || /\/orders(\/|$)/.test(p) },
+  { href: '/vademecum', label: 'Vademécum', icon: BookOpen, match: (p: string) => p.startsWith('/vademecum') },
 ]
 
 const adminItems = [
@@ -85,8 +85,8 @@ export default function Sidebar({ profile }: SidebarProps) {
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
         <p className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">Principal</p>
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = pathname.startsWith(href)
+        {navItems.map(({ href, label, icon: Icon, match }) => {
+          const active = match(pathname)
           return (
             <Link
               key={href}
