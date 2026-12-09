@@ -167,7 +167,7 @@ export default function NewNotePage() {
           <Save className="w-4 h-4" />
           {loading ? 'Guardando...' : 'Guardar borrador'}
         </Button>
-        <Button variant="success" onClick={() => handleSave(true)} disabled={loading || !content}>
+        <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleSave(true)} disabled={loading || !content}>
           <FileText className="w-4 h-4" />
           Guardar y firmar
         </Button>
