@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ArrowLeft, Save, FileText } from 'lucide-react'
 import Link from 'next/link'
 import PostopForm, { type PostopData, postopToHtml } from '@/components/notes/PostopForm'
+import EvolForm, { type EvolData, EMPTY_EVOL, evolToHtml } from '@/components/notes/EvolForm'
+import InterconsultaForm, { type InterconsultaData, EMPTY_INTERCONSULTA, interconsultaToHtml } from '@/components/notes/InterconsultaForm'
 
 const RichTextEditor = dynamic(() => import('@/components/clinical-notes/RichTextEditor'), { ssr: false })
 
@@ -50,6 +52,8 @@ export default function EditNotePage() {
   const [notFound, setNotFound] = useState(false)
   const [dataLoaded, setDataLoaded] = useState(false)
   const [postopData, setPostopData] = useState<PostopData>(EMPTY_POSTOP)
+  const [evolData, setEvolData] = useState<EvolData>(EMPTY_EVOL)
+  const [interconsultaData, setInterconsultaData] = useState<InterconsultaData>(EMPTY_INTERCONSULTA)
   const [profile, setProfile] = useState<any>(null)
   const [patient, setPatient] = useState<any>(null)
 
@@ -58,7 +62,7 @@ export default function EditNotePage() {
     async function load() {
       const [{ data: note }, { data: pat }, { data: sr }] = await Promise.all([
         supabase.from('clinical_notes').select('*').eq('id', noteId).single(),
-        supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed').eq('id', patientId).single(),
+        supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed, admission_date').eq('id', patientId).single(),
         supabase.from('surgical_records').select('*').eq('note_id', noteId).maybeSingle(),
       ])
       if (!note) { setNotFound(true); return }
@@ -91,6 +95,12 @@ export default function EditNotePage() {
           observations: (sr as any).observations ?? '',
         })
       }
+      if (note.type === 'evolucion' && note.vital_signs?._evol) {
+        setEvolData({ ...EMPTY_EVOL, ...note.vital_signs._evol })
+      }
+      if (note.type === 'interconsulta' && note.vital_signs?._ic) {
+        setInterconsultaData({ ...EMPTY_INTERCONSULTA, ...note.vital_signs._ic })
+      }
       setDataLoaded(true)
     }
     load()
@@ -101,31 +111,28 @@ export default function EditNotePage() {
     const supabase = createClient()
     const vitals = Object.fromEntries(Object.entries(vitalSigns).filter(([, v]) => v !== ''))
 
+    const authorName = profile
+      ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}`
+      : ''
+    const patientInfo = patient ? {
+      firstName: patient.first_name ?? '',
+      lastName: patient.last_name ?? '',
+      cedula: patient.id_number ?? '',
+      hcl: patient.hcl ?? '',
+      bed: patient.bed ?? '',
+      admissionDate: patient.admission_date ?? '',
+      age: patient.birth_date
+        ? String(new Date().getFullYear() - new Date(patient.birth_date).getFullYear()) + ' años'
+        : '',
+    } : undefined
+
     if (type === 'postoperatoria') {
-      const authorName = profile
-        ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}`
-        : ''
-      const patientInfo = patient ? {
-        firstName: patient.first_name ?? '',
-        lastName: patient.last_name ?? '',
-        cedula: patient.id_number ?? '',
-        hcl: patient.hcl ?? '',
-        bed: patient.bed ?? '',
-        age: patient.birth_date
-          ? String(new Date().getFullYear() - new Date(patient.birth_date).getFullYear()) + ' años'
-          : '',
-      } : undefined
       const html = postopToHtml(postopData, authorName, patientInfo)
-
       await supabase.from('clinical_notes').update({
-        type,
-        content: html,
+        type, content: html,
         vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
-        signed: sign,
-        updated_at: new Date().toISOString(),
+        signed: sign, updated_at: new Date().toISOString(),
       }).eq('id', noteId)
-
-      // Update surgical_records
       await supabase.from('surgical_records').update({
         surgery_date: postopData.surgery_date || null,
         surgery_duration: postopData.surgery_duration || null,
@@ -140,13 +147,25 @@ export default function EditNotePage() {
         icu_days: postopData.icu_days || null,
         observations: postopData.observations || null,
       }).eq('note_id', noteId)
+    } else if (type === 'evolucion') {
+      const html = evolToHtml(evolData, authorName, patientInfo)
+      await supabase.from('clinical_notes').update({
+        type, content: html,
+        vital_signs: { _evol: evolData },
+        signed: sign, updated_at: new Date().toISOString(),
+      }).eq('id', noteId)
+    } else if (type === 'interconsulta') {
+      const html = interconsultaToHtml(interconsultaData, authorName, patientInfo)
+      await supabase.from('clinical_notes').update({
+        type, content: html,
+        vital_signs: { _ic: interconsultaData },
+        signed: sign, updated_at: new Date().toISOString(),
+      }).eq('id', noteId)
     } else {
       await supabase.from('clinical_notes').update({
-        type,
-        content,
+        type, content,
         vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
-        signed: sign,
-        updated_at: new Date().toISOString(),
+        signed: sign, updated_at: new Date().toISOString(),
       }).eq('id', noteId)
     }
 
@@ -159,7 +178,15 @@ export default function EditNotePage() {
   if (!dataLoaded) return <div className="p-4 md:p-6 text-gray-400">Cargando nota...</div>
 
   const isPostop = type === 'postoperatoria'
-  const canSave = isPostop ? !!postopData.procedure : !!content
+  const isEvol = type === 'evolucion'
+  const isInterconsulta = type === 'interconsulta'
+  const canSave = isPostop
+    ? !!postopData.procedure
+    : isEvol
+    ? !!evolData.diagnosis
+    : isInterconsulta
+    ? interconsultaData.items.some(it => it.servicio)
+    : !!content
 
   return (
     <div className="p-4 md:p-6 max-w-4xl space-y-5">
@@ -184,6 +211,10 @@ export default function EditNotePage() {
 
       {isPostop ? (
         <PostopForm data={postopData} onChange={setPostopData} />
+      ) : isEvol ? (
+        <EvolForm data={evolData} onChange={setEvolData} />
+      ) : isInterconsulta ? (
+        <InterconsultaForm data={interconsultaData} onChange={setInterconsultaData} />
       ) : (
         <>
           {/* Vital signs */}

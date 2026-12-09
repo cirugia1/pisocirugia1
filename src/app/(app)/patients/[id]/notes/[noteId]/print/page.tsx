@@ -72,8 +72,8 @@ export default function PrintNotePage() {
 
       {/* Printable content */}
       <div className="print-page">
-        {/* Postop notes render their own self-contained form layout */}
-        {note.type === 'postoperatoria' ? (
+        {/* Structured notes render their own self-contained form layout */}
+        {(note.type === 'postoperatoria' || note.type === 'evolucion' || note.type === 'interconsulta') ? (
           <div dangerouslySetInnerHTML={{ __html: note.content }} />
         ) : (
           <>
@@ -121,7 +121,7 @@ export default function PrintNotePage() {
             </div>
 
             {/* Vital signs */}
-            {note.vital_signs && Object.keys(note.vital_signs).length > 0 && (
+            {note.vital_signs && Object.keys(note.vital_signs).length > 0 && !note.vital_signs._evol && !note.vital_signs._ic && (
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
                 {note.vital_signs.pa && <div style={{ border: '1px solid #ddd', borderRadius: '4px', padding: '4px 8px', fontSize: '11px' }}>PA: <strong>{note.vital_signs.pa}</strong></div>}
                 {note.vital_signs.fc && <div style={{ border: '1px solid #ddd', borderRadius: '4px', padding: '4px 8px', fontSize: '11px' }}>FC: <strong>{note.vital_signs.fc} lpm</strong></div>}

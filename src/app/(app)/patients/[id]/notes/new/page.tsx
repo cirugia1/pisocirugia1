@@ -11,6 +11,8 @@ import { ArrowLeft, Save, FileText, Zap } from 'lucide-react'
 import Link from 'next/link'
 import type { Template } from '@/types'
 import PostopForm, { type PostopData, postopToHtml } from '@/components/notes/PostopForm'
+import EvolForm, { type EvolData, EMPTY_EVOL, evolToHtml } from '@/components/notes/EvolForm'
+import InterconsultaForm, { type InterconsultaData, EMPTY_INTERCONSULTA, interconsultaToHtml } from '@/components/notes/InterconsultaForm'
 
 const RichTextEditor = dynamic(() => import('@/components/clinical-notes/RichTextEditor'), { ssr: false })
 
@@ -49,6 +51,8 @@ export default function NewNotePage() {
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(false)
   const [postopData, setPostopData] = useState<PostopData>(EMPTY_POSTOP)
+  const [evolData, setEvolData] = useState<EvolData>(EMPTY_EVOL)
+  const [interconsultaData, setInterconsultaData] = useState<InterconsultaData>(EMPTY_INTERCONSULTA)
   const [profile, setProfile] = useState<any>(null)
   const [patient, setPatient] = useState<any>(null)
 
@@ -56,7 +60,7 @@ export default function NewNotePage() {
     const supabase = createClient()
     supabase.from('templates').select('*').eq('type', 'nota_clinica')
       .then(({ data }) => setTemplates((data as Template[]) ?? []))
-    supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed').eq('id', patientId).single()
+    supabase.from('patients').select('first_name, last_name, id_number, hcl, birth_date, bed, admission_date').eq('id', patientId).single()
       .then(({ data }) => setPatient(data))
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
@@ -81,19 +85,32 @@ export default function NewNotePage() {
       cedula: patient.id_number ?? '',
       hcl: patient.hcl ?? '',
       bed: patient.bed ?? '',
+      admissionDate: patient.admission_date ?? '',
       age: patient.birth_date
         ? String(new Date().getFullYear() - new Date(patient.birth_date).getFullYear()) + ' años'
         : '',
     } : undefined
     const finalContent = type === 'postoperatoria'
       ? postopToHtml(postopData, authorName, patientInfo)
+      : type === 'evolucion'
+      ? evolToHtml(evolData, authorName, patientInfo)
+      : type === 'interconsulta'
+      ? interconsultaToHtml(interconsultaData, authorName, patientInfo)
       : content
+
+    const noteVitalSigns = type === 'evolucion'
+      ? { _evol: evolData }
+      : type === 'interconsulta'
+      ? { _ic: interconsultaData }
+      : Object.keys(vitals).length > 0
+      ? vitals
+      : null
 
     const { data: note } = await supabase.from('clinical_notes').insert({
       patient_id: patientId,
       type,
       content: finalContent,
-      vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
+      vital_signs: noteVitalSigns,
       author_id: user!.id,
       signed: sign,
     }).select().single()
@@ -124,7 +141,16 @@ export default function NewNotePage() {
   }
 
   const isPostop = type === 'postoperatoria'
-  const canSave = isPostop ? !!postopData.procedure : !!content
+  const isEvol = type === 'evolucion'
+  const isInterconsulta = type === 'interconsulta'
+  const isStructured = isPostop || isEvol || isInterconsulta
+  const canSave = isPostop
+    ? !!postopData.procedure
+    : isEvol
+    ? !!evolData.diagnosis
+    : isInterconsulta
+    ? evolData.diagnosis !== '' || interconsultaData.items.some(it => it.servicio)
+    : !!content
 
   return (
     <div className="p-4 md:p-6 max-w-4xl space-y-5">
@@ -149,9 +175,13 @@ export default function NewNotePage() {
         ))}
       </div>
 
-      {/* Postop structured form */}
+      {/* Structured forms */}
       {isPostop ? (
         <PostopForm data={postopData} onChange={setPostopData} />
+      ) : isEvol ? (
+        <EvolForm data={evolData} onChange={setEvolData} />
+      ) : isInterconsulta ? (
+        <InterconsultaForm data={interconsultaData} onChange={setInterconsultaData} />
       ) : (
         <>
           {/* Templates */}
