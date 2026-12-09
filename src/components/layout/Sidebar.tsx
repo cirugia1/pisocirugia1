@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Users, FileText, CheckSquare, Pill,
   FlaskConical, BookOpen, Settings, LogOut, ChevronRight,
-  UserCircle, Menu, X
+  UserCircle, Menu, X, Scissors
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -18,6 +18,7 @@ const navItems = [
   { href: '/patients', label: 'Pacientes', icon: Users },
   { href: '/notes', label: 'Notas Clínicas', icon: FileText },
   { href: '/tasks', label: 'Pendientes', icon: CheckSquare },
+  { href: '/surgical-record', label: 'Récord Quirúrgico', icon: Scissors },
   { href: '/prescriptions', label: 'Recetas', icon: Pill },
   { href: '/orders', label: 'Órdenes', icon: FlaskConical },
   { href: '/vademecum', label: 'Vademécum', icon: BookOpen },

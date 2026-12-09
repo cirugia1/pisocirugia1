@@ -6,12 +6,11 @@ import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft, Save, FileText, Zap } from 'lucide-react'
 import Link from 'next/link'
 import type { Template } from '@/types'
+import PostopForm, { type PostopData, postopToHtml } from '@/components/notes/PostopForm'
 
 const RichTextEditor = dynamic(() => import('@/components/clinical-notes/RichTextEditor'), { ssr: false })
 
@@ -24,22 +23,44 @@ const NOTE_TYPES = [
   { value: 'egreso', label: 'Nota de Egreso' },
 ]
 
+const EMPTY_POSTOP: PostopData = {
+  surgery_date: new Date().toISOString().split('T')[0],
+  surgery_duration: '',
+  surgery_type: '',
+  surgery_approach: '',
+  procedure: '',
+  findings: '',
+  complications: '',
+  assistants: [],
+  anesthesia_type: '',
+  blood_loss: '',
+  icu_days: '',
+  observations: '',
+}
+
 export default function NewNotePage() {
   const params = useParams()
   const patientId = params.id as string
   const router = useRouter()
+
   const [type, setType] = useState('evolucion')
   const [content, setContent] = useState('')
   const [vitalSigns, setVitalSigns] = useState({ pa: '', fc: '', fr: '', temp: '', spo2: '', peso: '', talla: '' })
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(false)
+  const [postopData, setPostopData] = useState<PostopData>(EMPTY_POSTOP)
+  const [profile, setProfile] = useState<any>(null)
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.from('templates')
-      .select('*')
-      .eq('type', 'nota_clinica')
+    supabase.from('templates').select('*').eq('type', 'nota_clinica')
       .then(({ data }) => setTemplates((data as Template[]) ?? []))
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single()
+          .then(({ data }) => setProfile(data))
+      }
+    })
   }, [])
 
   async function handleSave(sign = false) {
@@ -47,26 +68,44 @@ export default function NewNotePage() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
-    const vitals = Object.fromEntries(
-      Object.entries(vitalSigns).filter(([, v]) => v !== '')
-    )
+    const vitals = Object.fromEntries(Object.entries(vitalSigns).filter(([, v]) => v !== ''))
 
-    const { data } = await supabase.from('clinical_notes').insert({
+    // For postop: generate HTML from structured form
+    const finalContent = type === 'postoperatoria'
+      ? postopToHtml(postopData, profile ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}` : '')
+      : content
+
+    const { data: note } = await supabase.from('clinical_notes').insert({
       patient_id: patientId,
       type,
-      content,
+      content: finalContent,
       vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
       author_id: user!.id,
       signed: sign,
     }).select().single()
 
+    // Save surgical record if postop
+    if (note && type === 'postoperatoria') {
+      await supabase.from('surgical_records').insert({
+        note_id: note.id,
+        patient_id: patientId,
+        surgeon_id: user!.id,
+        surgery_date: postopData.surgery_date || null,
+        surgery_duration: postopData.surgery_duration || null,
+        surgery_type: postopData.surgery_type || null,
+        procedure: postopData.procedure || null,
+        findings: postopData.findings || null,
+        complications: postopData.complications || null,
+        assistants: postopData.assistants.length > 0 ? postopData.assistants : null,
+      })
+    }
+
     setLoading(false)
-    if (data) router.push(`/patients/${patientId}/notes/${data.id}`)
+    if (note) router.push(`/patients/${patientId}/notes/${note.id}`)
   }
 
-  function applyTemplate(tmpl: Template) {
-    setContent(tmpl.content)
-  }
+  const isPostop = type === 'postoperatoria'
+  const canSave = isPostop ? !!postopData.procedure : !!content
 
   return (
     <div className="p-4 md:p-6 max-w-4xl space-y-5">
@@ -74,102 +113,91 @@ export default function NewNotePage() {
         <Link href={`/patients/${patientId}/notes`}>
           <Button variant="ghost" size="icon"><ArrowLeft className="w-4 h-4" /></Button>
         </Link>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Nueva Nota Clínica</h1>
-        </div>
+        <h1 className="text-xl font-bold text-gray-900">Nueva Nota Clínica</h1>
       </div>
 
       {/* Type selector */}
       <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
         {NOTE_TYPES.map(t => (
-          <button
-            key={t.value}
-            onClick={() => setType(t.value)}
+          <button key={t.value} onClick={() => setType(t.value)}
             className={`px-3 py-2 text-xs font-medium rounded-lg border transition-colors ${
               type === t.value
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-gray-600 border-gray-200 hover:border-blue-300'
-            }`}
-          >
+            }`}>
             {t.label}
           </button>
         ))}
       </div>
 
-      {/* Templates */}
-      {templates.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Zap className="w-4 h-4 text-yellow-500" />
-              Plantillas rápidas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-2 flex-wrap">
-              {templates.map(tmpl => (
-                <button
-                  key={tmpl.id}
-                  onClick={() => applyTemplate(tmpl)}
-                  className="text-xs px-3 py-1.5 rounded-full border border-gray-200 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors"
-                >
-                  {tmpl.name}
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+      {/* Postop structured form */}
+      {isPostop ? (
+        <PostopForm data={postopData} onChange={setPostopData} />
+      ) : (
+        <>
+          {/* Templates */}
+          {templates.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-yellow-500" />Plantillas rápidas
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex gap-2 flex-wrap">
+                  {templates.map(tmpl => (
+                    <button key={tmpl.id} onClick={() => setContent(tmpl.content)}
+                      className="text-xs px-3 py-1.5 rounded-full border border-gray-200 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 transition-colors">
+                      {tmpl.name}
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Vital signs */}
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Signos vitales (opcional)</CardTitle></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                {[
+                  { key: 'pa', label: 'PA (mmHg)', placeholder: '120/80' },
+                  { key: 'fc', label: 'FC (lpm)', placeholder: '72' },
+                  { key: 'fr', label: 'FR (rpm)', placeholder: '16' },
+                  { key: 'temp', label: 'Temp (°C)', placeholder: '36.5' },
+                  { key: 'spo2', label: 'SpO₂ (%)', placeholder: '98' },
+                  { key: 'peso', label: 'Peso (kg)', placeholder: '70' },
+                  { key: 'talla', label: 'Talla (cm)', placeholder: '170' },
+                ].map(f => (
+                  <div key={f.key} className="space-y-1">
+                    <Label className="text-xs">{f.label}</Label>
+                    <Input placeholder={f.placeholder}
+                      value={vitalSigns[f.key as keyof typeof vitalSigns]}
+                      onChange={e => setVitalSigns(p => ({ ...p, [f.key]: e.target.value }))} />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Rich text editor */}
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Contenido de la nota *</Label>
+            <RichTextEditor content={content} onChange={setContent}
+              placeholder="Escribe la nota clínica..." className="min-h-[300px]" />
+          </div>
+        </>
       )}
 
-      {/* Vital signs */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Signos vitales (opcional)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-            {[
-              { key: 'pa', label: 'PA (mmHg)', placeholder: '120/80' },
-              { key: 'fc', label: 'FC (lpm)', placeholder: '72' },
-              { key: 'fr', label: 'FR (rpm)', placeholder: '16' },
-              { key: 'temp', label: 'Temp (°C)', placeholder: '36.5' },
-              { key: 'spo2', label: 'SpO₂ (%)', placeholder: '98' },
-              { key: 'peso', label: 'Peso (kg)', placeholder: '70' },
-              { key: 'talla', label: 'Talla (cm)', placeholder: '170' },
-            ].map(f => (
-              <div key={f.key} className="space-y-1">
-                <Label className="text-xs">{f.label}</Label>
-                <Input
-                  placeholder={f.placeholder}
-                  value={vitalSigns[f.key as keyof typeof vitalSigns]}
-                  onChange={e => setVitalSigns(p => ({ ...p, [f.key]: e.target.value }))}
-                />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Rich text editor */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Contenido de la nota *</Label>
-        <RichTextEditor
-          content={content}
-          onChange={setContent}
-          placeholder="Escribe la nota clínica..."
-          className="min-h-[300px]"
-        />
-      </div>
-
       {/* Actions */}
-      <div className="flex gap-3">
-        <Button onClick={() => handleSave(false)} disabled={loading || !content}>
-          <Save className="w-4 h-4" />
-          {loading ? 'Guardando...' : 'Guardar borrador'}
+      <div className="flex gap-3 flex-wrap pb-6">
+        <Button onClick={() => handleSave(false)} disabled={loading || !canSave}>
+          <Save className="w-4 h-4 mr-1" />{loading ? 'Guardando...' : 'Guardar borrador'}
         </Button>
-        <Button className="bg-green-600 hover:bg-green-700 text-white" onClick={() => handleSave(true)} disabled={loading || !content}>
-          <FileText className="w-4 h-4" />
-          Guardar y firmar
+        <Button className="bg-green-600 hover:bg-green-700 text-white"
+          onClick={() => handleSave(true)} disabled={loading || !canSave}>
+          <FileText className="w-4 h-4 mr-1" />Guardar y firmar
         </Button>
         <Link href={`/patients/${patientId}/notes`}>
           <Button variant="outline">Cancelar</Button>
