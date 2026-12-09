@@ -55,41 +55,45 @@ export default function EditNotePage() {
 
   useEffect(() => {
     const supabase = createClient()
-    Promise.all([
-      supabase.from('clinical_notes').select('*').eq('id', noteId).single(),
-      supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single(),
-      supabase.from('surgical_records').select('*').eq('note_id', noteId).maybeSingle(),
-      supabase.auth.getUser().then(({ data: { user } }) =>
-        user ? supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single() : { data: null }
-      ),
-    ]).then(([{ data: note }, { data: pat }, { data: sr }, { data: prof }]) => {
+    async function load() {
+      const [{ data: note }, { data: pat }, { data: sr }] = await Promise.all([
+        supabase.from('clinical_notes').select('*').eq('id', noteId).single(),
+        supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single(),
+        supabase.from('surgical_records').select('*').eq('note_id', noteId).maybeSingle(),
+      ])
       if (!note) { setNotFound(true); return }
+
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: prof } = await supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single()
+        setProfile(prof)
+      }
+
       setType(note.type)
       setContent(note.content ?? '')
       setPatient(pat)
-      setProfile(prof)
       if (note.vital_signs) {
-        setVitalSigns(prev => ({ ...prev, ...note.vital_signs }))
+        setVitalSigns((prev: any) => ({ ...prev, ...note.vital_signs }))
       }
-      // Pre-fill postop form from surgical_records if available
       if (note.type === 'postoperatoria' && sr) {
         setPostopData({
-          surgery_date: sr.surgery_date ?? new Date().toISOString().split('T')[0],
-          surgery_duration: sr.surgery_duration ?? '',
-          surgery_type: sr.surgery_type ?? '',
-          surgery_approach: sr.surgery_approach ?? '',
-          procedure: sr.procedure ?? '',
-          findings: sr.findings ?? '',
-          complications: sr.complications ?? '',
-          assistants: sr.assistants ?? [],
-          anesthesia_type: sr.anesthesia_type ?? '',
-          blood_loss: sr.blood_loss ?? '',
-          icu_days: sr.icu_days ?? '',
-          observations: sr.observations ?? '',
+          surgery_date: (sr as any).surgery_date ?? new Date().toISOString().split('T')[0],
+          surgery_duration: (sr as any).surgery_duration ?? '',
+          surgery_type: (sr as any).surgery_type ?? '',
+          surgery_approach: (sr as any).surgery_approach ?? '',
+          procedure: (sr as any).procedure ?? '',
+          findings: (sr as any).findings ?? '',
+          complications: (sr as any).complications ?? '',
+          assistants: (sr as any).assistants ?? [],
+          anesthesia_type: (sr as any).anesthesia_type ?? '',
+          blood_loss: (sr as any).blood_loss ?? '',
+          icu_days: (sr as any).icu_days ?? '',
+          observations: (sr as any).observations ?? '',
         })
       }
       setDataLoaded(true)
-    })
+    }
+    load()
   }, [noteId, patientId])
 
   async function handleSave(sign = false) {
