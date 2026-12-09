@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ArrowLeft, Save } from 'lucide-react'
 import Link from 'next/link'
+import TemplateButton from '@/components/templates/TemplateButton'
 
 function Textarea({ id, value, onChange, placeholder, rows = 3 }: any) {
   return (
@@ -205,31 +206,21 @@ export default function NewPatientPage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Antecedentes</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="personal_history">Antecedentes Personales</Label>
-              <Textarea id="personal_history" value={form.personal_history} onChange={(e: any) => set('personal_history', e.target.value)}
-                placeholder="HTA, DM, cardiopatías, enfermedades crónicas..." />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="family_history">Antecedentes Familiares</Label>
-              <Textarea id="family_history" value={form.family_history} onChange={(e: any) => set('family_history', e.target.value)}
-                placeholder="Enfermedades hereditarias, antecedentes oncológicos familiares..." />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="surgical_history">Antecedentes Quirúrgicos</Label>
-              <Textarea id="surgical_history" value={form.surgical_history} onChange={(e: any) => set('surgical_history', e.target.value)}
-                placeholder="Cirugías previas, fechas, complicaciones..." />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="allergies">Alergias</Label>
-              <Textarea id="allergies" value={form.allergies} onChange={(e: any) => set('allergies', e.target.value)}
-                placeholder="Penicilina, AINEs, látex, medios de contraste..." />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="psychobiological_habits">Hábitos Psicobiológicos</Label>
-              <Textarea id="psychobiological_habits" value={form.psychobiological_habits} onChange={(e: any) => set('psychobiological_habits', e.target.value)}
-                placeholder="Tabaquismo, alcoholismo, drogas, dieta, actividad física, sueño..." />
-            </div>
+            {[
+              { field: 'personal_history', section: 'antecedentes_personales', label: 'Antecedentes Personales', placeholder: 'HTA, DM, cardiopatías, enfermedades crónicas...' },
+              { field: 'family_history', section: 'antecedentes_familiares', label: 'Antecedentes Familiares', placeholder: 'Enfermedades hereditarias, antecedentes oncológicos familiares...' },
+              { field: 'surgical_history', section: 'antecedentes_quirurgicos', label: 'Antecedentes Quirúrgicos', placeholder: 'Cirugías previas, fechas, complicaciones...' },
+              { field: 'allergies', section: 'alergias', label: 'Alergias', placeholder: 'Penicilina, AINEs, látex, medios de contraste...' },
+              { field: 'psychobiological_habits', section: 'habitos', label: 'Hábitos Psicobiológicos', placeholder: 'Tabaquismo, alcoholismo, drogas, dieta, actividad física, sueño...' },
+            ].map(({ field, section, label, placeholder }) => (
+              <div key={field} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor={field}>{label}</Label>
+                  <TemplateButton section={section} label={label} currentValue={(form as any)[field]} onApply={v => set(field, v)} />
+                </div>
+                <Textarea id={field} value={(form as any)[field]} onChange={(e: any) => set(field, e.target.value)} placeholder={placeholder} />
+              </div>
+            ))}
           </CardContent>
         </Card>
 
@@ -238,7 +229,10 @@ export default function NewPatientPage() {
           <CardHeader><CardTitle className="text-base">Anamnesis</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="anamnesis">Anamnesis Próxima y Remota</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="anamnesis">Anamnesis Próxima y Remota</Label>
+                <TemplateButton section="anamnesis" label="Anamnesis" currentValue={form.anamnesis} onApply={v => set('anamnesis', v)} />
+              </div>
               <Textarea id="anamnesis" value={form.anamnesis} onChange={(e: any) => set('anamnesis', e.target.value)}
                 placeholder="Motivo de consulta, inicio, evolución, síntomas asociados, tratamientos previos..."
                 rows={5} />
