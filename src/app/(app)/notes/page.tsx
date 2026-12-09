@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { FileText } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FileText, Trash2 } from 'lucide-react'
 import { formatDateTime, noteTypeLabel } from '@/lib/utils'
 
 const NOTE_TYPE_ORDER = [
@@ -27,11 +29,15 @@ const TYPE_COLORS: Record<string, string> = {
 
 export default function AllNotesPage() {
   const [notes, setNotes] = useState<any[]>([])
+  const [userId, setUserId] = useState<string | null>(null)
   const [activeType, setActiveType] = useState<string>('all')
   const [loading, setLoading] = useState(true)
+  const [toDelete, setToDelete] = useState<any>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => setUserId(user?.id ?? null))
     supabase
       .from('clinical_notes')
       .select('*, patient:patients(first_name, last_name, hcl, bed), author:profiles!clinical_notes_author_id_fkey(full_name, specialty, prefix, alias)')
@@ -43,15 +49,23 @@ export default function AllNotesPage() {
       })
   }, [])
 
-  // All types present in data, in defined order
+  async function handleDelete() {
+    if (!toDelete) return
+    setDeleting(true)
+    const supabase = createClient()
+    await supabase.from('surgical_records').delete().eq('note_id', toDelete.id)
+    await supabase.from('clinical_notes').delete().eq('id', toDelete.id)
+    setNotes(prev => prev.filter(n => n.id !== toDelete.id))
+    setToDelete(null)
+    setDeleting(false)
+  }
+
   const typesPresent = NOTE_TYPE_ORDER.filter(t => notes.some(n => n.type === t))
-  // Also catch any type not in our order list
   const extraTypes = [...new Set(notes.map(n => n.type))].filter(t => !NOTE_TYPE_ORDER.includes(t))
   const allTypes = [...typesPresent, ...extraTypes]
 
   const filtered = activeType === 'all' ? notes : notes.filter(n => n.type === activeType)
 
-  // Group filtered notes by type
   const grouped = allTypes
     .filter(t => filtered.some(n => n.type === t))
     .map(t => ({ type: t, notes: filtered.filter(n => n.type === t) }))
@@ -124,48 +138,81 @@ export default function AllNotesPage() {
 
               <div className="space-y-2">
                 {groupNotes.map((note: any) => (
-                  <Link key={note.id} href={`/patients/${note.patient_id}/notes/${note.id}`}>
-                    <Card className="hover:shadow-md hover:border-blue-100 transition-all cursor-pointer">
-                      <CardContent className="py-3 px-4">
-                        <div className="flex items-start gap-3">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <span className="text-sm font-semibold text-gray-900">
-                                {note.patient?.last_name}, {note.patient?.first_name}
-                              </span>
-                              <span className="text-xs text-gray-400">HCL: {note.patient?.hcl}</span>
-                              {note.patient?.bed && (
-                                <span className="text-xs bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full font-medium">
-                                  Cama {note.patient.bed}
+                  <div key={note.id} className="relative group">
+                    <Link href={`/patients/${note.patient_id}/notes/${note.id}`}>
+                      <Card className="hover:shadow-md hover:border-blue-100 transition-all cursor-pointer">
+                        <CardContent className="py-3 px-4 pr-12">
+                          <div className="flex items-start gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-1">
+                                <span className="text-sm font-semibold text-gray-900">
+                                  {note.patient?.last_name}, {note.patient?.first_name}
                                 </span>
-                              )}
-                              {note.signed
-                                ? <Badge className="bg-green-100 text-green-700 border-0 text-xs">Firmada</Badge>
-                                : <Badge variant="outline" className="text-xs text-gray-400">Borrador</Badge>
-                              }
-                            </div>
-                            <div
-                              className="text-sm text-gray-600 line-clamp-2 prose prose-sm max-w-none"
-                              dangerouslySetInnerHTML={{ __html: note.content }}
-                            />
-                            <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                              <span className="text-xs text-gray-400">{formatDateTime(note.created_at)}</span>
-                              <span className="text-xs text-gray-400">
-                                {note.author?.prefix && <span className="mr-1">{note.author.prefix}</span>}
-                                {note.author?.alias || note.author?.full_name}
-                              </span>
+                                <span className="text-xs text-gray-400">HCL: {note.patient?.hcl}</span>
+                                {note.patient?.bed && (
+                                  <span className="text-xs bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-full font-medium">
+                                    Cama {note.patient.bed}
+                                  </span>
+                                )}
+                                {note.signed
+                                  ? <Badge className="bg-green-100 text-green-700 border-0 text-xs">Firmada</Badge>
+                                  : <Badge variant="outline" className="text-xs text-gray-400">Borrador</Badge>
+                                }
+                              </div>
+                              <div
+                                className="text-sm text-gray-600 line-clamp-2 prose prose-sm max-w-none"
+                                dangerouslySetInnerHTML={{ __html: note.content }}
+                              />
+                              <div className="flex items-center gap-3 mt-1.5 flex-wrap">
+                                <span className="text-xs text-gray-400">{formatDateTime(note.created_at)}</span>
+                                <span className="text-xs text-gray-400">
+                                  {note.author?.prefix && <span className="mr-1">{note.author.prefix}</span>}
+                                  {note.author?.alias || note.author?.full_name}
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
+                        </CardContent>
+                      </Card>
+                    </Link>
+
+                    {/* Delete button — only for note owner */}
+                    {note.author_id === userId && (
+                      <button
+                        onClick={e => { e.preventDefault(); setToDelete(note) }}
+                        className="absolute top-2 right-2 p-1.5 rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
+                        title="Eliminar nota"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
           ))}
         </div>
       )}
+
+      {/* Confirm delete dialog */}
+      <Dialog open={!!toDelete} onOpenChange={open => { if (!open) setToDelete(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>¿Eliminar esta nota?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-gray-600">
+            Esta acción no se puede deshacer. Se eliminará la nota de{' '}
+            <strong>{toDelete?.patient?.last_name}, {toDelete?.patient?.first_name}</strong>{' '}
+            ({noteTypeLabel(toDelete?.type ?? '')}).
+          </p>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setToDelete(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+              {deleting ? 'Eliminando...' : 'Sí, eliminar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
