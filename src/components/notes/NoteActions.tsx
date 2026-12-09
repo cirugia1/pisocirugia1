@@ -38,7 +38,7 @@ export default function NoteActions({ noteId, patientId, signed, isOwner }: Prop
           <Button variant="ghost" size="sm" className="text-xs">Ver</Button>
         </Link>
 
-        {isOwner && !signed && (
+        {isOwner && (
           <Link href={`/patients/${patientId}/notes/${noteId}/edit`}>
             <Button variant="ghost" size="icon" title="Editar">
               <Pencil className="w-4 h-4 text-blue-500" />

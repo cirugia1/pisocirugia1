@@ -53,7 +53,7 @@ export default function NoteDetailPage() {
   if (!note) return <div className="p-6 text-gray-400">Nota no encontrada.</div>
 
   const isOwner = note.author_id === userId
-  const canEdit = isOwner && !note.signed
+  const canEdit = isOwner
 
   return (
     <div className="p-4 md:p-6 max-w-3xl space-y-5">
