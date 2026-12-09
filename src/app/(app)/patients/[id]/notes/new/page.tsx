@@ -107,10 +107,15 @@ export default function NewNotePage() {
         surgery_date: postopData.surgery_date || null,
         surgery_duration: postopData.surgery_duration || null,
         surgery_type: postopData.surgery_type || null,
+        surgery_approach: postopData.surgery_approach || null,
         procedure: postopData.procedure || null,
         findings: postopData.findings || null,
         complications: postopData.complications || null,
         assistants: postopData.assistants.length > 0 ? postopData.assistants : null,
+        anesthesia_type: postopData.anesthesia_type || null,
+        blood_loss: postopData.blood_loss || null,
+        icu_days: postopData.icu_days || null,
+        observations: postopData.observations || null,
       })
     }
 

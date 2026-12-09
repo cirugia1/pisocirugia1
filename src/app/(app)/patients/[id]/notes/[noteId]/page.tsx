@@ -44,7 +44,15 @@ export default function NoteDetailPage() {
   async function handleDelete() {
     setDeleting(true)
     const supabase = createClient()
-    await supabase.from('clinical_notes').delete().eq('id', noteId)
+    // Delete surgical_records first (foreign key constraint)
+    await supabase.from('surgical_records').delete().eq('note_id', noteId)
+    const { error } = await supabase.from('clinical_notes').delete().eq('id', noteId)
+    if (error) {
+      console.error('Error eliminando nota:', error)
+      setDeleting(false)
+      setConfirmDelete(false)
+      return
+    }
     router.push(`/patients/${id}/notes`)
     router.refresh()
   }

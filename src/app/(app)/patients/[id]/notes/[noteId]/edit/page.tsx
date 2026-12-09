@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ArrowLeft, Save, FileText } from 'lucide-react'
 import Link from 'next/link'
+import PostopForm, { type PostopData, postopToHtml } from '@/components/notes/PostopForm'
 
 const RichTextEditor = dynamic(() => import('@/components/clinical-notes/RichTextEditor'), { ssr: false })
 
@@ -21,6 +21,21 @@ const NOTE_TYPES = [
   { value: 'interconsulta', label: 'Interconsulta' },
   { value: 'egreso', label: 'Nota de Egreso' },
 ]
+
+const EMPTY_POSTOP: PostopData = {
+  surgery_date: new Date().toISOString().split('T')[0],
+  surgery_duration: '',
+  surgery_type: '',
+  surgery_approach: '',
+  procedure: '',
+  findings: '',
+  complications: '',
+  assistants: [],
+  anesthesia_type: '',
+  blood_loss: '',
+  icu_days: '',
+  observations: '',
+}
 
 export default function EditNotePage() {
   const params = useParams()
@@ -34,37 +49,112 @@ export default function EditNotePage() {
   const [loading, setLoading] = useState(false)
   const [notFound, setNotFound] = useState(false)
   const [dataLoaded, setDataLoaded] = useState(false)
+  const [postopData, setPostopData] = useState<PostopData>(EMPTY_POSTOP)
+  const [profile, setProfile] = useState<any>(null)
+  const [patient, setPatient] = useState<any>(null)
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.from('clinical_notes').select('*').eq('id', noteId).single().then(({ data }) => {
-      if (!data) { setNotFound(true); return }
-      setType(data.type)
-      setContent(data.content)
-      if (data.vital_signs) {
-        setVitalSigns(prev => ({ ...prev, ...data.vital_signs }))
+    Promise.all([
+      supabase.from('clinical_notes').select('*').eq('id', noteId).single(),
+      supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single(),
+      supabase.from('surgical_records').select('*').eq('note_id', noteId).maybeSingle(),
+      supabase.auth.getUser().then(({ data: { user } }) =>
+        user ? supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single() : { data: null }
+      ),
+    ]).then(([{ data: note }, { data: pat }, { data: sr }, { data: prof }]) => {
+      if (!note) { setNotFound(true); return }
+      setType(note.type)
+      setContent(note.content ?? '')
+      setPatient(pat)
+      setProfile(prof)
+      if (note.vital_signs) {
+        setVitalSigns(prev => ({ ...prev, ...note.vital_signs }))
+      }
+      // Pre-fill postop form from surgical_records if available
+      if (note.type === 'postoperatoria' && sr) {
+        setPostopData({
+          surgery_date: sr.surgery_date ?? new Date().toISOString().split('T')[0],
+          surgery_duration: sr.surgery_duration ?? '',
+          surgery_type: sr.surgery_type ?? '',
+          surgery_approach: sr.surgery_approach ?? '',
+          procedure: sr.procedure ?? '',
+          findings: sr.findings ?? '',
+          complications: sr.complications ?? '',
+          assistants: sr.assistants ?? [],
+          anesthesia_type: sr.anesthesia_type ?? '',
+          blood_loss: sr.blood_loss ?? '',
+          icu_days: sr.icu_days ?? '',
+          observations: sr.observations ?? '',
+        })
       }
       setDataLoaded(true)
     })
-  }, [noteId])
+  }, [noteId, patientId])
 
   async function handleSave(sign = false) {
     setLoading(true)
     const supabase = createClient()
     const vitals = Object.fromEntries(Object.entries(vitalSigns).filter(([, v]) => v !== ''))
-    await supabase.from('clinical_notes').update({
-      type,
-      content,
-      vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
-      signed: sign,
-      updated_at: new Date().toISOString(),
-    }).eq('id', noteId)
+
+    if (type === 'postoperatoria') {
+      const authorName = profile
+        ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}`
+        : ''
+      const patientInfo = patient ? {
+        firstName: patient.first_name ?? '',
+        lastName: patient.last_name ?? '',
+        cedula: patient.cedula ?? '',
+        hcl: patient.hcl ?? '',
+        bed: patient.bed ?? '',
+        age: patient.birth_date
+          ? String(new Date().getFullYear() - new Date(patient.birth_date).getFullYear()) + ' años'
+          : '',
+      } : undefined
+      const html = postopToHtml(postopData, authorName, patientInfo)
+
+      await supabase.from('clinical_notes').update({
+        type,
+        content: html,
+        vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
+        signed: sign,
+        updated_at: new Date().toISOString(),
+      }).eq('id', noteId)
+
+      // Update surgical_records
+      await supabase.from('surgical_records').update({
+        surgery_date: postopData.surgery_date || null,
+        surgery_duration: postopData.surgery_duration || null,
+        surgery_type: postopData.surgery_type || null,
+        surgery_approach: postopData.surgery_approach || null,
+        procedure: postopData.procedure || null,
+        findings: postopData.findings || null,
+        complications: postopData.complications || null,
+        assistants: postopData.assistants.length > 0 ? postopData.assistants : null,
+        anesthesia_type: postopData.anesthesia_type || null,
+        blood_loss: postopData.blood_loss || null,
+        icu_days: postopData.icu_days || null,
+        observations: postopData.observations || null,
+      }).eq('note_id', noteId)
+    } else {
+      await supabase.from('clinical_notes').update({
+        type,
+        content,
+        vital_signs: Object.keys(vitals).length > 0 ? vitals : null,
+        signed: sign,
+        updated_at: new Date().toISOString(),
+      }).eq('id', noteId)
+    }
+
     setLoading(false)
     router.push(`/patients/${patientId}/notes/${noteId}`)
   }
 
   if (notFound) return <div className="p-4 md:p-6 text-gray-500">Nota no encontrada.</div>
   if (!dataLoaded) return <div className="p-4 md:p-6 text-gray-400">Cargando nota...</div>
+
+  const isPostop = type === 'postoperatoria'
+  const canSave = isPostop ? !!postopData.procedure : !!content
 
   return (
     <div className="p-4 md:p-6 max-w-4xl space-y-5">
@@ -87,42 +177,48 @@ export default function EditNotePage() {
         ))}
       </div>
 
-      {/* Vital signs */}
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Signos vitales</CardTitle></CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-            {[
-              { key: 'pa', label: 'PA (mmHg)', placeholder: '120/80' },
-              { key: 'fc', label: 'FC (lpm)', placeholder: '72' },
-              { key: 'fr', label: 'FR (rpm)', placeholder: '16' },
-              { key: 'temp', label: 'Temp (°C)', placeholder: '36.5' },
-              { key: 'spo2', label: 'SpO₂ (%)', placeholder: '98' },
-              { key: 'peso', label: 'Peso (kg)', placeholder: '70' },
-              { key: 'talla', label: 'Talla (cm)', placeholder: '170' },
-            ].map(f => (
-              <div key={f.key} className="space-y-1">
-                <Label className="text-xs">{f.label}</Label>
-                <Input placeholder={f.placeholder}
-                  value={vitalSigns[f.key as keyof typeof vitalSigns]}
-                  onChange={e => setVitalSigns(p => ({ ...p, [f.key]: e.target.value }))} />
+      {isPostop ? (
+        <PostopForm data={postopData} onChange={setPostopData} />
+      ) : (
+        <>
+          {/* Vital signs */}
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Signos vitales</CardTitle></CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                {[
+                  { key: 'pa', label: 'PA (mmHg)', placeholder: '120/80' },
+                  { key: 'fc', label: 'FC (lpm)', placeholder: '72' },
+                  { key: 'fr', label: 'FR (rpm)', placeholder: '16' },
+                  { key: 'temp', label: 'Temp (°C)', placeholder: '36.5' },
+                  { key: 'spo2', label: 'SpO₂ (%)', placeholder: '98' },
+                  { key: 'peso', label: 'Peso (kg)', placeholder: '70' },
+                  { key: 'talla', label: 'Talla (cm)', placeholder: '170' },
+                ].map(f => (
+                  <div key={f.key} className="space-y-1">
+                    <Label className="text-xs">{f.label}</Label>
+                    <Input placeholder={f.placeholder}
+                      value={vitalSigns[f.key as keyof typeof vitalSigns]}
+                      onChange={e => setVitalSigns(p => ({ ...p, [f.key]: e.target.value }))} />
+                  </div>
+                ))}
               </div>
-            ))}
+            </CardContent>
+          </Card>
+
+          {/* Editor */}
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium">Contenido *</Label>
+            <RichTextEditor content={content} onChange={setContent} placeholder="Contenido de la nota..." className="min-h-[300px]" />
           </div>
-        </CardContent>
-      </Card>
+        </>
+      )}
 
-      {/* Editor */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Contenido *</Label>
-        <RichTextEditor content={content} onChange={setContent} placeholder="Contenido de la nota..." className="min-h-[300px]" />
-      </div>
-
-      <div className="flex gap-3">
-        <Button onClick={() => handleSave(false)} disabled={loading || !content}>
+      <div className="flex gap-3 pb-6">
+        <Button onClick={() => handleSave(false)} disabled={loading || !canSave}>
           <Save className="w-4 h-4 mr-1" />{loading ? 'Guardando...' : 'Guardar borrador'}
         </Button>
-        <Button onClick={() => handleSave(true)} disabled={loading || !content} className="bg-green-600 hover:bg-green-700 text-white">
+        <Button onClick={() => handleSave(true)} disabled={loading || !canSave} className="bg-green-600 hover:bg-green-700 text-white">
           <FileText className="w-4 h-4 mr-1" />Guardar y firmar
         </Button>
         <Link href={`/patients/${patientId}/notes/${noteId}`}>
