@@ -50,18 +50,21 @@ export default function NewNotePage() {
   const [loading, setLoading] = useState(false)
   const [postopData, setPostopData] = useState<PostopData>(EMPTY_POSTOP)
   const [profile, setProfile] = useState<any>(null)
+  const [patient, setPatient] = useState<any>(null)
 
   useEffect(() => {
     const supabase = createClient()
     supabase.from('templates').select('*').eq('type', 'nota_clinica')
       .then(({ data }) => setTemplates((data as Template[]) ?? []))
+    supabase.from('patients').select('first_name, last_name, cedula, hcl, birth_date, bed').eq('id', patientId).single()
+      .then(({ data }) => setPatient(data))
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
         supabase.from('profiles').select('full_name, prefix, alias').eq('id', user.id).single()
           .then(({ data }) => setProfile(data))
       }
     })
-  }, [])
+  }, [patientId])
 
   async function handleSave(sign = false) {
     setLoading(true)
@@ -71,8 +74,19 @@ export default function NewNotePage() {
     const vitals = Object.fromEntries(Object.entries(vitalSigns).filter(([, v]) => v !== ''))
 
     // For postop: generate HTML from structured form
+    const authorName = profile ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}` : ''
+    const patientInfo = patient ? {
+      firstName: patient.first_name ?? '',
+      lastName: patient.last_name ?? '',
+      cedula: patient.cedula ?? '',
+      hcl: patient.hcl ?? '',
+      bed: patient.bed ?? '',
+      age: patient.birth_date
+        ? String(new Date().getFullYear() - new Date(patient.birth_date).getFullYear()) + ' años'
+        : '',
+    } : undefined
     const finalContent = type === 'postoperatoria'
-      ? postopToHtml(postopData, profile ? `${profile.prefix ? profile.prefix + ' ' : ''}${profile.alias || profile.full_name}` : '')
+      ? postopToHtml(postopData, authorName, patientInfo)
       : content
 
     const { data: note } = await supabase.from('clinical_notes').insert({
